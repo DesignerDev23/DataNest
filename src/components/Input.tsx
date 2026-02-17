@@ -1,0 +1,82 @@
+import React from 'react';
+import {
+  View,
+  TextInput,
+  Text,
+  StyleSheet,
+  TextInputProps,
+  ViewStyle,
+} from 'react-native';
+import { theme } from '../constants/theme';
+
+type InputProps = TextInputProps & {
+  label?: string;
+  error?: string;
+  containerStyle?: ViewStyle;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
+};
+
+export function Input({
+  label,
+  error,
+  containerStyle,
+  leftIcon,
+  rightIcon,
+  style,
+  ...props
+}: InputProps) {
+  return (
+    <View style={[styles.container, containerStyle]}>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
+      <View style={[styles.inputWrap, error ? styles.inputError : null]}>
+        {leftIcon ? <View style={styles.leftIcon}>{leftIcon}</View> : null}
+        <TextInput
+          placeholderTextColor={theme.colors.textMuted}
+          style={[styles.input, leftIcon && styles.inputWithLeft, rightIcon && styles.inputWithRight, style]}
+          {...props}
+        />
+        {rightIcon ? <View style={styles.rightIcon}>{rightIcon}</View> : null}
+      </View>
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { marginBottom: theme.spacing.md },
+  label: {
+    fontFamily: theme.typography.fontFamilyMedium,
+    fontSize: 14,
+    color: theme.colors.text,
+    marginBottom: theme.spacing.xs,
+  },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    minHeight: 52,
+  },
+  inputError: { borderColor: theme.colors.error },
+  input: {
+    flex: 1,
+    fontFamily: theme.typography.fontFamily,
+    fontSize: 16,
+    color: theme.colors.text,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+  },
+  inputWithLeft: { paddingLeft: 0 },
+  inputWithRight: { paddingRight: 0 },
+  leftIcon: { paddingLeft: theme.spacing.md },
+  rightIcon: { paddingRight: theme.spacing.md },
+  errorText: {
+    fontFamily: theme.typography.fontFamily,
+    fontSize: 12,
+    color: theme.colors.error,
+    marginTop: theme.spacing.xs,
+  },
+});

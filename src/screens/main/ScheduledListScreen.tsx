@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   statusBadge: {
-    backgroundColor: 'rgba(18,183,106,0.12)',
+    backgroundColor: 'rgba(212, 175, 55,0.12)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: theme.borderRadius.sm,

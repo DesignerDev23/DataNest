@@ -1,60 +1,53 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   useWindowDimensions,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeView } from '../../components/SafeView';
 import { Skeleton } from '../../components/Skeleton';
+import { Button } from '../../components/Button';
+import { ReceiptCard } from '../../components/ReceiptCard';
 import { theme } from '../../constants/theme';
 import { api } from '../../api/endpoints';
 import { getScreenPadding } from '../../constants/layout';
 import { Icons } from '../../components/Icons';
+import {
+  getTransactionLabel,
+  getTransactionAmountParts,
+} from '../../lib/transactions';
+import { shareReceiptAsPng } from '../../lib/shareReceipt';
+import { transactionToReceipt, type ApiTransaction } from '../../lib/transactionReceipt';
+import { useToast } from '../../hooks';
 
 type TransactionDetailScreenProps = {
   route: { params: { id: string } };
 };
 
-type Tx = {
-  id: string;
-  transaction_type?: string;
-  amount?: number;
-  currency?: string;
-  status?: string;
-  created_at?: string;
-  completed_at?: string | null;
-  internal_reference?: string;
-  external_reference?: string;
-  [key: string]: unknown;
-};
+type Tx = ApiTransaction;
 
 function getTxIcon(transactionType: string | undefined) {
   const t = (transactionType || '').toLowerCase();
-  if (t.includes('wallet') || t.includes('funding')) return Icons.Wallet;
+  if (
+    t.includes('wallet') ||
+    t.includes('funding') ||
+    t.includes('referral') ||
+    t.includes('credit') ||
+    t.includes('debit') ||
+    t.includes('topup') ||
+    t.includes('deposit')
+  ) {
+    return Icons.Wallet;
+  }
   if (t.includes('data')) return Icons.Cellular;
   if (t.includes('airtime')) return Icons.Phone;
   if (t.includes('electric')) return Icons.Flash;
   if (t.includes('cable')) return Icons.Tv;
   if (t.includes('exam')) return Icons.Document;
   return Icons.List;
-}
-
-function getTxLabel(transactionType: string | undefined) {
-  const t = (transactionType || '').toLowerCase();
-  if (t.includes('wallet') || t.includes('funding')) return 'Wallet funding';
-  if (t.includes('data')) return 'Data purchase';
-  if (t.includes('airtime')) return 'Airtime';
-  if (t.includes('electric')) return 'Electricity';
-  if (t.includes('cable')) return 'Cable';
-  if (t.includes('exam')) return 'Exam pin';
-  return (transactionType || 'Transaction').replace(/_/g, ' ');
-}
-
-function isCredit(transactionType: string | undefined) {
-  const t = (transactionType || '').toLowerCase();
-  return t.includes('wallet') || t.includes('funding') || t.includes('referral');
 }
 
 function getStatusStyle(status: string | undefined) {
@@ -90,9 +83,29 @@ function formatTime(iso: string | undefined) {
 export function TransactionDetailScreen({ route }: TransactionDetailScreenProps) {
   const { width } = useWindowDimensions();
   const pad = getScreenPadding(width);
+  const toast = useToast();
+  const receiptRef = useRef<View>(null);
+  const [sharing, setSharing] = useState(false);
   const [tx, setTx] = useState<Tx | null>(null);
   const [loading, setLoading] = useState(true);
   const { id } = route.params;
+
+  const receipt = useMemo(() => (tx ? transactionToReceipt(tx) : null), [tx]);
+
+  const handleShare = async () => {
+    if (!receipt) return;
+    setSharing(true);
+    try {
+      const shared = await shareReceiptAsPng(receiptRef, receipt);
+      if (!shared) {
+        toast.show('Sharing is not available on this device', 'error');
+      }
+    } catch {
+      toast.show('Could not share receipt. Try again.', 'error');
+    } finally {
+      setSharing(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -142,14 +155,13 @@ export function TransactionDetailScreen({ route }: TransactionDetailScreenProps)
     );
   }
 
-  const typeLabel = getTxLabel(tx.transaction_type);
+  const typeLabel = getTransactionLabel(tx.transaction_type);
   const IconComponent = getTxIcon(tx.transaction_type);
-  const credit = isCredit(tx.transaction_type);
+  const { isCredit: credit, prefix, amount } = getTransactionAmountParts(tx);
   const statusStyle = getStatusStyle(tx.status);
   const StatusIcon = statusStyle.icon;
-  const amount = Number(tx.amount ?? 0);
   const currency = (tx.currency || 'NGN').toUpperCase();
-  const amountFormatted = `${credit ? '+' : '−'} ${currency} ${amount.toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;
+  const amountFormatted = `${prefix} ${currency} ${amount.toLocaleString('en-NG', { minimumFractionDigits: 2 })}`;
   const hasCompleted = tx.completed_at != null && tx.completed_at !== '';
 
   return (
@@ -175,6 +187,20 @@ export function TransactionDetailScreen({ route }: TransactionDetailScreenProps)
             </Text>
           </View>
         </View>
+
+        {/* Share receipt — service purchases only; receipt rendered off-screen for capture */}
+        {receipt ? (
+          <View style={styles.shareSection}>
+            <Button
+              title={sharing ? 'Preparing…' : 'Share receipt'}
+              onPress={handleShare}
+              loading={sharing}
+              variant="outline"
+              icon={sharing ? undefined : <Icons.Share size={18} color={theme.colors.primary} />}
+              style={styles.shareBtn}
+            />
+          </View>
+        ) : null}
 
         {/* Timeline */}
         <View style={styles.section}>
@@ -237,6 +263,21 @@ export function TransactionDetailScreen({ route }: TransactionDetailScreenProps)
           </Text>
         </View>
       </ScrollView>
+
+      {sharing ? (
+        <View style={styles.sharingOverlay}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={styles.sharingText}>Generating receipt…</Text>
+        </View>
+      ) : null}
+
+      {receipt ? (
+        <View style={styles.hiddenCapture} pointerEvents="none">
+          <View ref={receiptRef} collapsable={false}>
+            <ReceiptCard receipt={receipt} forCapture />
+          </View>
+        </View>
+      ) : null}
     </SafeView>
   );
 }
@@ -300,6 +341,32 @@ const styles = StyleSheet.create({
     fontFamily: theme.typography.fontFamilySemiBold,
     fontSize: 12,
     textTransform: 'capitalize',
+  },
+
+  shareSection: {
+    marginBottom: theme.spacing.lg,
+  },
+  shareBtn: {
+    width: '100%',
+  },
+  hiddenCapture: {
+    position: 'absolute',
+    opacity: 0,
+    left: 0,
+    top: 0,
+    zIndex: -1,
+  },
+  sharingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: theme.colors.overlay,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.md,
+  },
+  sharingText: {
+    fontFamily: theme.typography.fontFamilyMedium,
+    fontSize: 14,
+    color: theme.colors.text,
   },
 
   section: {

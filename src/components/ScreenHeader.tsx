@@ -22,18 +22,18 @@ export default ScreenHeaderComponent;
 const styles = StyleSheet.create({
   wrap: {
     paddingTop: 0,
-    paddingBottom: theme.spacing.xs,
+    paddingBottom: 2,
     marginBottom: theme.spacing.xs,
   },
   title: {
     fontFamily: theme.typography.fontFamilyBold,
-    fontSize: 18,
-    color: theme.colors.text,
+    fontSize: 16,
+    color: theme.colors.primary,
   },
   subtitle: {
     fontFamily: theme.typography.fontFamily,
-    fontSize: 12,
+    fontSize: 11,
     color: theme.colors.textSecondary,
-    marginTop: 2,
+    marginTop: 1,
   },
 });

@@ -16,6 +16,7 @@ import { getScreenPadding } from '../../constants/layout';
 import ScreenHeader from '../../components/ScreenHeader';
 import { ROUTES } from '../../constants/config';
 import { storage } from '../../lib/storage';
+import type { ScheduledItem } from '../../lib/scheduleRunner';
 import { useToast } from '../../hooks';
 import { Icons } from '../../components/Icons';
 
@@ -163,25 +164,19 @@ const pickerStyles = StyleSheet.create({
   doneBtn: { marginTop: theme.spacing.lg },
 });
 
-type ScheduledItem = {
-  id: string;
-  network: string;
-  planName: string;
-  planAmount: number;
-  planId?: string;
-  phone: string;
-  day: string;
-  time: string;
-  lastRunAt?: string;
-};
-
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export function DataSchedulerScreen({
   route,
   navigation,
 }: {
-  route: { params?: { network?: string; plan?: { id?: string; name?: string; amount?: number }; phone?: string } };
+  route: {
+    params?: {
+      network?: string;
+      plan?: { id?: string; name?: string; amount?: number; sellingPrice?: number };
+      phone?: string;
+    };
+  };
   navigation: { goBack: () => void; navigate: (name: string) => void };
 }) {
   const { width } = useWindowDimensions();
@@ -193,7 +188,7 @@ export function DataSchedulerScreen({
   const [showTimePicker, setShowTimePicker] = useState(false);
   const toast = useToast();
   const planName = params.plan?.name || '1GB';
-  const planAmount = params.plan?.amount ?? 1200;
+  const planAmount = params.plan?.sellingPrice ?? params.plan?.amount ?? 1200;
   const network = params.network || 'MTN';
 
   const handleSave = async () => {
@@ -213,7 +208,8 @@ export function DataSchedulerScreen({
       network,
       planName,
       planAmount,
-      planId: params.plan?.id ?? '1',
+      planId: params.plan?.id ?? '',
+      serviceId: params.plan?.id ?? '',
       phone: phone.trim(),
       day: selectedDay,
       time,
@@ -347,7 +343,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: theme.borderRadius.md,
-    backgroundColor: 'rgba(18,183,106,0.12)',
+    backgroundColor: 'rgba(212, 175, 55,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: theme.spacing.md,

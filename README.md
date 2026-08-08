@@ -1,10 +1,10 @@
-# DataNest
+# Inyass Data
 
 **Cheapest data & airtime hub** — A production-ready React Native (Expo) VTU app for students and cheap data users in Nigeria.
 
 ## Brand
 
-- **Name:** DataNest  
+- **Name:** Inyass Data  
 - **Tagline:** Cheapest data & airtime hub  
 - **Audience:** Students + cheap data users  
 - **Primary:** `#12B76A` (Green) · **Secondary:** `#067647` · **Background:** `#F6FFF9`  

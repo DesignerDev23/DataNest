@@ -1,48 +1,56 @@
 import React, { useState, useCallback } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import { useIntroGate } from '../context/IntroGateContext';
 import { ROUTES } from '../constants/config';
 import { ScheduleRunner } from '../components/ScheduleRunner';
+import { NotificationWatcher } from '../components/NotificationWatcher';
 import { SplashScreen } from '../screens/auth/SplashScreen';
 import { OnboardingScreen } from '../screens/auth/OnboardingScreen';
+import { KycOnboardingScreen } from '../screens/auth/KycOnboardingScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
 import { MainTabs } from './MainTabs';
 import { theme } from '../constants/theme';
+import { navigationRef } from './navigationRef';
 
 const Stack = createNativeStackNavigator();
 
 export function RootNavigator() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, onboardingCompleted } = useAuth();
+  const { introSeen, setIntroSeenFromSplash } = useIntroGate();
   const [splashDone, setSplashDone] = useState(false);
-  const [seenOnboarding, setSeenOnboarding] = useState(false);
 
-  const handleSplashFinish = useCallback((isAuth: boolean, seen: boolean) => {
-    setSplashDone(true);
-    setSeenOnboarding(seen);
-  }, []);
-
-  const handleOnboardingFinish = useCallback(() => {
-    setSeenOnboarding(true);
-  }, []);
+  const handleSplashFinish = useCallback(
+    (_isAuth: boolean, seen: boolean) => {
+      setSplashDone(true);
+      setIntroSeenFromSplash(seen);
+    },
+    [setIntroSeenFromSplash]
+  );
 
   if (!splashDone) {
     return <SplashScreen onFinish={handleSplashFinish} />;
   }
 
-  if (!seenOnboarding) {
+  if (isLoading) {
     return (
-      <OnboardingScreen
-        onFinish={handleOnboardingFinish}
-      />
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+      </View>
     );
+  }
+
+  if (!introSeen) {
+    return <OnboardingScreen />;
   }
 
   if (!isAuthenticated) {
     return (
-      <NavigationContainer>
+      <NavigationContainer ref={navigationRef}>
         <Stack.Navigator
           screenOptions={{
             headerShown: false,
@@ -57,10 +65,15 @@ export function RootNavigator() {
     );
   }
 
+  if (!onboardingCompleted) {
+    return <KycOnboardingScreen onComplete={() => {}} />;
+  }
+
   return (
     <>
+      <NotificationWatcher />
       <ScheduleRunner />
-      <NavigationContainer>
+      <NavigationContainer ref={navigationRef}>
         <Stack.Navigator
           screenOptions={{
             headerShown: false,
@@ -73,3 +86,12 @@ export function RootNavigator() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.background,
+  },
+});

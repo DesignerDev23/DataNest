@@ -8,6 +8,7 @@ export type ScheduledItem = {
   planName: string;
   planAmount: number;
   planId?: string;
+  serviceId: string;
   phone: string;
   day: string;
   time: string;
@@ -106,12 +107,16 @@ export async function runDueSchedules(onResult?: (ok: boolean, message: string) 
   for (const item of due) {
     const attemptedAt = new Date().toISOString();
     const payload = {
+      serviceId: item.serviceId || item.planId || '',
       network: item.network,
       phone: item.phone,
-      planId: item.planId || '1',
+      planId: item.planId || item.serviceId,
       planName: `${item.planName || ''} Data`.trim() || 'Data',
-      amount: item.planAmount ?? 0,
     };
+    if (!payload.serviceId) {
+      console.log('[ScheduleRunner] Skipping item without serviceId:', item.id);
+      continue;
+    }
     try {
       await api.vtu.data(payload);
       const updated = list.map((s) =>

@@ -1,13 +1,24 @@
-export const API_BASE_URL = 'https://nurain-data.onrender.com/api/v1';
+export const APP_NAME = 'Inyass Data';
+export const APP_TAGLINE = 'Cheapest data & airtime hub';
+
+export const ASSETS = {
+  icon: require('../../assets/Inyass Icon.png'),
+  watermark: require('../../assets/reflica.jpeg'),
+} as const;
+
+export const API_BASE_URL = 'https://inyass-data.onrender.com/api/v1';
 
 export const ROUTES = {
   SPLASH: 'Splash',
   ONBOARDING: 'Onboarding',
+  KYC_ONBOARDING: 'KycOnboarding',
   LOGIN: 'Login',
   REGISTER: 'Register',
   FORGOT_PASSWORD: 'ForgotPassword',
   MAIN: 'Main',
+  NOTIFICATIONS: 'Notifications',
   HOME: 'Home',
+  SERVICES: 'Services',
   BUY_DATA: 'BuyData',
   WALLET: 'Wallet',
   TRANSACTIONS: 'Transactions',
@@ -19,6 +30,11 @@ export const ROUTES = {
   ELECTRICITY: 'Electricity',
   CABLE: 'Cable',
   EXAM_PINS: 'ExamPins',
+  ESIM: 'Esim',
+  FLIGHT_TICKET: 'FlightTicket',
+  GIFT_CARD: 'GiftCard',
+  COMING_SOON: 'ComingSoon',
+  PURCHASE_RESULT: 'PurchaseResult',
   TRANSACTION_DETAIL: 'TransactionDetail',
   REFERRALS: 'Referrals',
   EDIT_PROFILE: 'EditProfile',

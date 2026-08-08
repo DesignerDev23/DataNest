@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { theme } from '../constants/theme';
 
 type SafeViewProps = {
   children: React.ReactNode;
@@ -26,6 +27,6 @@ export function SafeView({
 const styles = StyleSheet.create({
   base: {
     flex: 1,
-    backgroundColor: 'transparent',
+    backgroundColor: theme.colors.background,
   },
 });

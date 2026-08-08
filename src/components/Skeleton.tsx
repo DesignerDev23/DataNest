@@ -54,6 +54,6 @@ export function Skeleton({
 
 const styles = StyleSheet.create({
   skeleton: {
-    backgroundColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceElevated,
   },
 });

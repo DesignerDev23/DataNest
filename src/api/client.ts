@@ -8,7 +8,7 @@ const client = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-const LOG_PREFIX = '[DataNest API]';
+const LOG_PREFIX = '[Inyass Data API]';
 
 let isRefreshing = false;
 let failedQueue: Array<{

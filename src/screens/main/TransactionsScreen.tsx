@@ -22,6 +22,11 @@ import ScreenHeader from '../../components/ScreenHeader';
 import { api } from '../../api/endpoints';
 import { ROUTES } from '../../constants/config';
 import { Icons } from '../../components/Icons';
+import {
+  getTransactionLabel,
+  getTransactionAmountParts,
+  isTransactionCredit,
+} from '../../lib/transactions';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 type TransactionsScreenProps = {
@@ -43,29 +48,23 @@ type Tx = {
 
 function getTxIcon(transactionType: string | undefined) {
   const t = (transactionType || '').toLowerCase();
-  if (t.includes('wallet') || t.includes('funding')) return Icons.Wallet;
+  if (
+    t.includes('wallet') ||
+    t.includes('funding') ||
+    t.includes('referral') ||
+    t.includes('credit') ||
+    t.includes('debit') ||
+    t.includes('topup') ||
+    t.includes('deposit')
+  ) {
+    return Icons.Wallet;
+  }
   if (t.includes('data')) return Icons.Cellular;
   if (t.includes('airtime')) return Icons.Phone;
   if (t.includes('electric')) return Icons.Flash;
   if (t.includes('cable')) return Icons.Tv;
   if (t.includes('exam')) return Icons.Document;
   return Icons.List;
-}
-
-function getTxLabel(transactionType: string | undefined) {
-  const t = (transactionType || '').toLowerCase();
-  if (t.includes('wallet') || t.includes('funding')) return 'Wallet funding';
-  if (t.includes('data')) return 'Data purchase';
-  if (t.includes('airtime')) return 'Airtime';
-  if (t.includes('electric')) return 'Electricity';
-  if (t.includes('cable')) return 'Cable';
-  if (t.includes('exam')) return 'Exam pin';
-  return (transactionType || 'Transaction').replace(/_/g, ' ');
-}
-
-function isCredit(transactionType: string | undefined) {
-  const t = (transactionType || '').toLowerCase();
-  return t.includes('wallet') || t.includes('funding') || t.includes('referral');
 }
 
 function getStatusStyle(status: string | undefined) {
@@ -172,7 +171,7 @@ export function TransactionsScreen({ navigation }: TransactionsScreenProps) {
 
     if (q) {
       result = result.filter((tx) => {
-        const label = getTxLabel(tx.transaction_type).toLowerCase();
+        const label = getTransactionLabel(tx.transaction_type).toLowerCase();
         const ref = [tx.internal_reference, tx.external_reference].join(' ').toLowerCase();
         const amt = String(tx.amount ?? '');
         return label.includes(q) || ref.includes(q) || amt.includes(q);
@@ -203,8 +202,8 @@ export function TransactionsScreen({ navigation }: TransactionsScreenProps) {
     let outSum = 0;
     result.forEach((tx) => {
       const amt = Number(tx.amount ?? 0);
-      if (isCredit(tx.transaction_type)) inSum += amt;
-      else outSum += amt;
+      if (isTransactionCredit(tx)) inSum += Math.abs(amt);
+      else outSum += Math.abs(amt);
     });
 
     return { filteredList: result, totalIn: inSum, totalOut: outSum };
@@ -215,9 +214,8 @@ export function TransactionsScreen({ navigation }: TransactionsScreenProps) {
   const renderItem = useCallback(
     ({ item }: { item: Tx }) => {
       const IconComponent = getTxIcon(item.transaction_type);
-      const credit = isCredit(item.transaction_type);
+      const { isCredit: credit, prefix, amount } = getTransactionAmountParts(item);
       const statusStyle = getStatusStyle(item.status);
-      const amount = Number(item.amount ?? 0);
       return (
         <TouchableOpacity
           activeOpacity={0.9}
@@ -229,7 +227,7 @@ export function TransactionsScreen({ navigation }: TransactionsScreenProps) {
           </View>
           <View style={styles.txBody}>
             <Text style={styles.txLabel} numberOfLines={1}>
-              {getTxLabel(item.transaction_type)}
+              {getTransactionLabel(item.transaction_type)}
             </Text>
             <View style={styles.txMetaRow}>
               <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
@@ -255,7 +253,7 @@ export function TransactionsScreen({ navigation }: TransactionsScreenProps) {
               { color: credit ? theme.colors.success : theme.colors.error },
             ]}
           >
-            {credit ? '+' : '-'}₦{amount.toLocaleString('en-NG', { minimumFractionDigits: 2 })}
+            {prefix}₦{amount.toLocaleString('en-NG', { minimumFractionDigits: 2 })}
           </Text>
         </TouchableOpacity>
       );
@@ -451,8 +449,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   summaryIn: {
-    backgroundColor: 'rgba(18,183,106,0.08)',
-    borderColor: 'rgba(18,183,106,0.3)',
+    backgroundColor: 'rgba(212, 175, 55,0.08)',
+    borderColor: 'rgba(212, 175, 55,0.3)',
   },
   summaryOut: {
     backgroundColor: 'rgba(244,67,54,0.06)',
@@ -615,7 +613,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: theme.borderRadius.sm,
-    backgroundColor: 'rgba(18,183,106,0.12)',
+    backgroundColor: 'rgba(212, 175, 55,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: theme.spacing.md,

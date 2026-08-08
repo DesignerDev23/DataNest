@@ -16,6 +16,10 @@ import ScreenHeader from '../../components/ScreenHeader';
 import { api } from '../../api/endpoints';
 import { ROUTES } from '../../constants/config';
 import { Icons } from '../../components/Icons';
+import {
+  getLedgerEntryLabel,
+  getTransactionAmountParts,
+} from '../../lib/transactions';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 type WalletHistoryScreenProps = {
@@ -33,13 +37,6 @@ type LedgerEntry = {
   createdAt?: string;
   [key: string]: unknown;
 };
-
-function getEntryLabel(entry: LedgerEntry) {
-  const desc = entry.description || entry.type;
-  if (desc) return String(desc);
-  const amt = entry.amount ?? 0;
-  return amt >= 0 ? 'Credit' : 'Debit';
-}
 
 function formatLedgerDate(entry: LedgerEntry) {
   const iso = entry.created_at ?? entry.createdAt;
@@ -86,17 +83,16 @@ export function WalletHistoryScreen({ navigation }: WalletHistoryScreenProps) {
     let credits = 0;
     let debits = 0;
     list.forEach((entry) => {
-      const amt = Number(entry.amount ?? 0);
-      if (amt >= 0) credits += amt;
-      else debits += Math.abs(amt);
+      const { isCredit, amount } = getTransactionAmountParts(entry);
+      if (isCredit) credits += amount;
+      else debits += amount;
     });
     return { totalCredits: credits, totalDebits: debits };
   }, [list]);
 
   const renderItem = useCallback(
     ({ item }: { item: LedgerEntry }) => {
-      const amt = Number(item.amount ?? 0);
-      const isCredit = amt >= 0;
+      const { isCredit, prefix, amount } = getTransactionAmountParts(item);
       return (
         <View style={styles.entryCard}>
           <View
@@ -112,7 +108,7 @@ export function WalletHistoryScreen({ navigation }: WalletHistoryScreenProps) {
           </View>
           <View style={styles.entryBody}>
             <Text style={styles.entryDesc} numberOfLines={1}>
-              {getEntryLabel(item)}
+              {getLedgerEntryLabel(item)}
             </Text>
             <Text style={styles.entryDate}>{formatLedgerDate(item)}</Text>
           </View>
@@ -122,8 +118,8 @@ export function WalletHistoryScreen({ navigation }: WalletHistoryScreenProps) {
               isCredit ? styles.entryAmountCredit : styles.entryAmountDebit,
             ]}
           >
-            {isCredit ? '+' : '−'}₦
-            {Math.abs(amt).toLocaleString('en-NG', {
+            {prefix}₦
+            {amount.toLocaleString('en-NG', {
               minimumFractionDigits: 2,
             })}
           </Text>
@@ -239,8 +235,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   summaryCredit: {
-    backgroundColor: 'rgba(18,183,106,0.08)',
-    borderColor: 'rgba(18,183,106,0.3)',
+    backgroundColor: 'rgba(212, 175, 55,0.08)',
+    borderColor: 'rgba(212, 175, 55,0.3)',
   },
   summaryDebit: {
     backgroundColor: 'rgba(244,67,56,0.06)',
@@ -302,7 +298,7 @@ const styles = StyleSheet.create({
     marginRight: theme.spacing.md,
   },
   entryIconCredit: {
-    backgroundColor: 'rgba(18,183,106,0.12)',
+    backgroundColor: 'rgba(212, 175, 55,0.12)',
   },
   entryIconDebit: {
     backgroundColor: 'rgba(244,67,56,0.08)',

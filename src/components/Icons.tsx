@@ -21,6 +21,7 @@ export function Icon({ name, size = defaultSize, color = defaultColor, style }: 
 export const Icons = {
   Home: (props: Partial<IconProps>) => <Icon name="home" {...props} />,
   Data: (props: Partial<IconProps>) => <Icon name="cellular" {...props} />,
+  Grid: (props: Partial<IconProps>) => <Icon name="grid" {...props} />,
   Wallet: (props: Partial<IconProps>) => <Icon name="wallet" {...props} />,
   List: (props: Partial<IconProps>) => <Icon name="list" {...props} />,
   Person: (props: Partial<IconProps>) => <Icon name="person" {...props} />,
@@ -41,8 +42,13 @@ export const Icons = {
   Search: (props: Partial<IconProps>) => <Icon name="search" {...props} />,
   Filter: (props: Partial<IconProps>) => <Icon name="filter" {...props} />,
   ChevronForward: (props: Partial<IconProps>) => <Icon name="chevron-forward" {...props} />,
+  ChevronBack: (props: Partial<IconProps>) => <Icon name="chevron-back" {...props} />,
+  ArrowForward: (props: Partial<IconProps>) => <Icon name="arrow-forward" {...props} />,
   LockClosed: (props: Partial<IconProps>) => <Icon name="lock-closed" {...props} />,
   Create: (props: Partial<IconProps>) => <Icon name="pencil" {...props} />,
   Share: (props: Partial<IconProps>) => <Icon name="share-social" {...props} />,
   Copy: (props: Partial<IconProps>) => <Icon name="copy" {...props} />,
+  Bell: (props: Partial<IconProps>) => <Icon name="notifications" {...props} />,
+  Sim: (props: Partial<IconProps>) => <Icon name="hardware-chip-outline" {...props} />,
+  Airplane: (props: Partial<IconProps>) => <Icon name="airplane" {...props} />,
 } as const;

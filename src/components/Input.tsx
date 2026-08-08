@@ -33,7 +33,12 @@ export function Input({
         {leftIcon ? <View style={styles.leftIcon}>{leftIcon}</View> : null}
         <TextInput
           placeholderTextColor={theme.colors.textMuted}
-          style={[styles.input, leftIcon && styles.inputWithLeft, rightIcon && styles.inputWithRight, style]}
+          style={[
+            styles.input,
+            leftIcon ? styles.inputWithLeft : null,
+            rightIcon ? styles.inputWithRight : null,
+            style,
+          ]}
           {...props}
         />
         {rightIcon ? <View style={styles.rightIcon}>{rightIcon}</View> : null}
@@ -44,30 +49,31 @@ export function Input({
 }
 
 const styles = StyleSheet.create({
-  container: { marginBottom: theme.spacing.md },
+  container: { marginBottom: theme.spacing.sm },
   label: {
     fontFamily: theme.typography.fontFamilyMedium,
-    fontSize: 14,
-    color: theme.colors.text,
-    marginBottom: theme.spacing.xs,
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    marginBottom: 4,
+    letterSpacing: 0.3,
   },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.backgroundElevated,
     borderRadius: theme.borderRadius.md,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    minHeight: 52,
+    minHeight: 46,
   },
   inputError: { borderColor: theme.colors.error },
   input: {
     flex: 1,
     fontFamily: theme.typography.fontFamily,
-    fontSize: 16,
+    fontSize: 14,
     color: theme.colors.text,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 10,
   },
   inputWithLeft: { paddingLeft: 0 },
   inputWithRight: { paddingRight: 0 },

@@ -1,43 +1,116 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+} from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { SafeView } from '../../components/SafeView';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { theme } from '../../constants/theme';
 import { api } from '../../api/endpoints';
 import { useToast } from '../../hooks';
+import { fetchServices } from '../../lib/services';
+import type { CatalogService } from '../../types/api';
+import { handleApiError } from '../../lib/apiErrors';
+import {
+  showPurchaseResult,
+  extractTransactionReference,
+  formatReceiptDate,
+  buildReferenceFallback,
+  getPurchaseErrorMessage,
+} from '../../lib/purchaseResult';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 const PROVIDERS = ['DSTV', 'GOTV', 'Startimes'];
 
-export function CableScreen() {
+type CableScreenProps = {
+  navigation: NativeStackNavigationProp<any>;
+};
+
+export function CableScreen({ navigation }: CableScreenProps) {
   const [provider, setProvider] = useState('DSTV');
   const [smartCardNumber, setSmartCardNumber] = useState('');
-  const [planCode, setPlanCode] = useState('');
   const [phone, setPhone] = useState('');
+  const [plans, setPlans] = useState<CatalogService[]>([]);
+  const [selectedPlan, setSelectedPlan] = useState<CatalogService | null>(null);
+  const [loadingPlans, setLoadingPlans] = useState(false);
   const [loading, setLoading] = useState(false);
   const toast = useToast();
+
+  const loadPlans = useCallback(async (prov: string) => {
+    setLoadingPlans(true);
+    setSelectedPlan(null);
+    try {
+      const list = await fetchServices({
+        serviceType: 'cable',
+        provider: prov.toLowerCase(),
+      });
+      setPlans(list);
+    } catch (err: unknown) {
+      setPlans([]);
+      toast.show(handleApiError(err, navigation, toast), 'error');
+    } finally {
+      setLoadingPlans(false);
+    }
+  }, [navigation, toast]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadPlans(provider);
+    }, [provider, loadPlans])
+  );
 
   const handlePurchase = async () => {
     if (!smartCardNumber.trim()) {
       toast.show('Enter smart card number', 'error');
       return;
     }
+    if (!selectedPlan) {
+      toast.show('Select a subscription plan', 'error');
+      return;
+    }
     setLoading(true);
+    const plan = selectedPlan;
+    const receiptBase = {
+      serviceType: 'cable',
+      serviceLabel: 'Cable TV',
+      amount: plan.sellingPrice,
+      provider,
+      smartCardNumber: smartCardNumber.trim(),
+      phone: phone.trim() || undefined,
+      planName: plan.name,
+      date: formatReceiptDate(),
+    };
+
     try {
-      await api.vtu.cable({
+      const res = await api.vtu.cable({
+        serviceId: plan.id,
         provider,
         smartCardNumber: smartCardNumber.trim(),
-        planCode: planCode.trim() || undefined,
+        planCode: plan.planCode,
         phone: phone.trim() || undefined,
       });
-      toast.show('Cable subscription successful!', 'success');
+      const reference = extractTransactionReference(res.data) ?? buildReferenceFallback();
       setSmartCardNumber('');
-      setPlanCode('');
+      setSelectedPlan(null);
+      showPurchaseResult(navigation, {
+        ...receiptBase,
+        status: 'success',
+        reference,
+        message: 'Your cable subscription was renewed successfully.',
+      });
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || 'Subscription failed';
-      toast.show(msg, 'error');
+      showPurchaseResult(navigation, {
+        ...receiptBase,
+        status: 'failed',
+        reference: buildReferenceFallback(),
+        errorMessage: getPurchaseErrorMessage(err),
+      });
     } finally {
       setLoading(false);
     }
@@ -58,6 +131,28 @@ export function CableScreen() {
             </TouchableOpacity>
           ))}
         </View>
+
+        <Text style={styles.sectionLabel}>Select plan</Text>
+        {loadingPlans ? (
+          <ActivityIndicator color={theme.colors.primary} style={{ marginBottom: 16 }} />
+        ) : (
+          <View style={styles.plansList}>
+            {plans.map((plan) => {
+              const active = selectedPlan?.id === plan.id;
+              return (
+                <TouchableOpacity
+                  key={plan.id}
+                  onPress={() => setSelectedPlan(plan)}
+                  style={[styles.planRow, active && styles.planRowActive]}
+                >
+                  <Text style={styles.planName}>{plan.name}</Text>
+                  <Text style={styles.planPrice}>₦{plan.sellingPrice.toLocaleString()}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
         <Input
           label="Smart card number"
           placeholder="Enter smart card / IUC number"
@@ -66,18 +161,19 @@ export function CableScreen() {
           keyboardType="number-pad"
         />
         <Input
-          label="Plan code (optional)"
-          placeholder="e.g. DSTV-PADI"
-          value={planCode}
-          onChangeText={setPlanCode}
-        />
-        <Input
           label="Phone (optional)"
           placeholder="08012345678"
           value={phone}
           onChangeText={setPhone}
           keyboardType="phone-pad"
         />
+
+        {selectedPlan ? (
+          <Text style={styles.confirmPrice}>
+            You pay: ₦{selectedPlan.sellingPrice.toLocaleString()}
+          </Text>
+        ) : null}
+
         <Button title="Subscribe" onPress={handlePurchase} loading={loading} style={styles.buyBtn} />
       </ScrollView>
     </SafeView>
@@ -89,7 +185,7 @@ const styles = StyleSheet.create({
   scroll: { paddingTop: 0, paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.lg },
   title: {
     fontFamily: theme.typography.fontFamilyBold,
-    fontSize: 22,
+    fontSize: 18,
     color: theme.colors.text,
     marginBottom: theme.spacing.lg,
   },
@@ -102,12 +198,34 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
-  chipActive: { borderColor: theme.colors.primary, backgroundColor: '#E8F5E9' },
-  chipText: {
-    fontFamily: theme.typography.fontFamilyMedium,
+  chipActive: { borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.12)' },
+  chipText: { fontFamily: theme.typography.fontFamilyMedium, fontSize: 14, color: theme.colors.text },
+  chipTextActive: { color: theme.colors.primary },
+  sectionLabel: {
+    fontFamily: theme.typography.fontFamilySemiBold,
     fontSize: 14,
     color: theme.colors.text,
+    marginBottom: theme.spacing.sm,
   },
-  chipTextActive: { color: theme.colors.primary },
+  plansList: { gap: 8, marginBottom: theme.spacing.lg },
+  planRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: theme.spacing.md,
+    borderRadius: theme.borderRadius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+  },
+  planRowActive: { borderColor: theme.colors.primary, backgroundColor: 'rgba(212, 175, 55, 0.12)' },
+  planName: { fontFamily: theme.typography.fontFamilySemiBold, fontSize: 14, color: theme.colors.text },
+  planPrice: { fontFamily: theme.typography.fontFamilyBold, fontSize: 14, color: theme.colors.primary },
+  confirmPrice: {
+    fontFamily: theme.typography.fontFamilySemiBold,
+    fontSize: 14,
+    color: theme.colors.text,
+    marginBottom: theme.spacing.sm,
+  },
   buyBtn: { marginTop: theme.spacing.sm },
 });

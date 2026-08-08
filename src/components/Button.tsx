@@ -7,6 +7,7 @@ import {
   ViewStyle,
   TextStyle,
 } from 'react-native';
+import { GoldGradient } from './GoldGradient';
 import { theme } from '../constants/theme';
 
 type ButtonProps = {
@@ -34,11 +35,51 @@ export function Button({
 }: ButtonProps) {
   const isDisabled = disabled || loading;
 
+  const content = loading ? (
+    <ActivityIndicator
+      color={
+        variant === 'primary' || variant === 'secondary'
+          ? theme.colors.black
+          : theme.colors.primary
+      }
+      size="small"
+    />
+  ) : (
+    <>
+      {icon ? <>{icon}</> : null}
+      <Text
+        style={[
+          styles.text,
+          styles[`text_${variant}`],
+          styles[`textSize_${size}`],
+          textStyle,
+        ]}
+      >
+        {title}
+      </Text>
+    </>
+  );
+
+  if (variant === 'primary' && !isDisabled) {
+    return (
+      <TouchableOpacity
+        onPress={onPress}
+        disabled={isDisabled}
+        activeOpacity={0.85}
+        style={[isDisabled && styles.disabled, style]}
+      >
+        <GoldGradient style={[styles.base, styles[`size_${size}`], styles.primaryShell]}>
+          {content}
+        </GoldGradient>
+      </TouchableOpacity>
+    );
+  }
+
   return (
     <TouchableOpacity
       onPress={onPress}
       disabled={isDisabled}
-      activeOpacity={0.8}
+      activeOpacity={0.85}
       style={[
         styles.base,
         styles[variant],
@@ -47,26 +88,7 @@ export function Button({
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator
-          color={variant === 'primary' || variant === 'secondary' ? theme.colors.white : theme.colors.primary}
-          size="small"
-        />
-      ) : (
-        <>
-          {icon ? <>{icon}</> : null}
-          <Text
-            style={[
-              styles.text,
-              styles[`text_${variant}`],
-              styles[`textSize_${size}`],
-              textStyle,
-            ]}
-          >
-            {title}
-          </Text>
-        </>
-      )}
+      {content}
     </TouchableOpacity>
   );
 }
@@ -79,32 +101,37 @@ const styles = StyleSheet.create({
     gap: 8,
     borderRadius: theme.borderRadius.md,
   },
+  primaryShell: {
+    ...theme.shadows.gold,
+  },
   primary: {
     backgroundColor: theme.colors.primary,
   },
   secondary: {
-    backgroundColor: theme.colors.primaryDark,
+    backgroundColor: theme.colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: theme.colors.borderGold,
   },
   outline: {
     backgroundColor: 'transparent',
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: theme.colors.primary,
   },
   ghost: {
     backgroundColor: 'transparent',
   },
-  size_sm: { paddingVertical: 8, paddingHorizontal: 16 },
-  size_md: { paddingVertical: 14, paddingHorizontal: 24 },
-  size_lg: { paddingVertical: 18, paddingHorizontal: 32 },
-  disabled: { opacity: 0.6 },
+  size_sm: { paddingVertical: 6, paddingHorizontal: 12 },
+  size_md: { paddingVertical: 11, paddingHorizontal: 18 },
+  size_lg: { paddingVertical: 14, paddingHorizontal: 24 },
+  disabled: { opacity: 0.5 },
   text: {
     fontFamily: theme.typography.fontFamilySemiBold,
   },
-  text_primary: { color: theme.colors.white },
-  text_secondary: { color: theme.colors.white },
+  text_primary: { color: theme.colors.black },
+  text_secondary: { color: theme.colors.primary },
   text_outline: { color: theme.colors.primary },
-  text_ghost: { color: theme.colors.primary },
-  textSize_sm: { fontSize: 14 },
-  textSize_md: { fontSize: 16 },
-  textSize_lg: { fontSize: 18 },
+  text_ghost: { color: theme.colors.primaryLight },
+  textSize_sm: { fontSize: 12 },
+  textSize_md: { fontSize: 14 },
+  textSize_lg: { fontSize: 15 },
 });

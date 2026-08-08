@@ -1,143 +1,206 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
-import { SafeView } from '../../components/SafeView';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { AuthLayout } from '../../components/AuthLayout';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { theme } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../hooks';
 import { ROUTES } from '../../constants/config';
+import { isKycGateComplete } from '../../lib/onboarding';
+import type { RegisterPayload } from '../../types/api';
 
 type RegisterScreenProps = {
   navigation: { navigate: (name: string) => void };
+  route?: { params?: { referralCode?: string } };
 };
 
-export function RegisterScreen({ navigation }: RegisterScreenProps) {
-  const [name, setName] = useState('');
+type IdType = 'nin' | 'bvn';
+
+const TOTAL_STEPS = 3;
+
+export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
+  const [step, setStep] = useState(1);
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState(route?.params?.referralCode ?? '');
+  const [idType, setIdType] = useState<IdType>('nin');
+  const [idNumber, setIdNumber] = useState('');
+  const [dob, setDob] = useState('');
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();
   const toast = useToast();
 
-  const handleRegister = async () => {
+  const goNextFromProfile = () => {
+    if (!firstName.trim() || !lastName.trim()) {
+      toast.show('Enter your first and last name', 'error');
+      return;
+    }
+    setStep(2);
+  };
+
+  const goNextFromAccount = () => {
     if (!email.trim() || !password) {
       toast.show('Email and password are required', 'error');
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      toast.show('Enter a valid email address', 'error');
+      return;
+    }
+    if (password.length < 6) {
+      toast.show('Password must be at least 6 characters', 'error');
+      return;
+    }
+    setStep(3);
+  };
+
+  const submitRegistration = async (skipIdentity = false) => {
+    if (!skipIdentity && idNumber.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(dob.trim())) {
+      toast.show('Date of birth must be YYYY-MM-DD when providing NIN/BVN', 'error');
+      return;
+    }
+
+    const payload: RegisterPayload = {
+      email: email.trim(),
+      password,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      phone: phone.trim() || undefined,
+      referralCode: referralCode.trim() || undefined,
+    };
+
+    if (!skipIdentity && idNumber.trim()) {
+      payload.dob = dob.trim();
+      if (idType === 'nin') payload.nin = idNumber.trim();
+      else payload.bvn = idNumber.trim();
+    }
+
     setLoading(true);
     try {
-      await register({ email: email.trim(), password, name: name.trim() || undefined, phone: phone.trim() || undefined });
-      toast.show('Account created!', 'success');
+      const onboarding = await register(payload);
+      toast.show(
+        isKycGateComplete(onboarding) ? 'Account created!' : 'Account created — verify identity next',
+        'success'
+      );
     } catch (err: unknown) {
       const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || 'Registration failed';
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Registration failed';
       toast.show(msg, 'error');
     } finally {
       setLoading(false);
     }
   };
 
+  const stepTitles = ['Your profile', 'Account details', 'Verify identity'];
+  const stepSubtitles = [
+    'Tell us a little about yourself',
+    'Set up your login credentials',
+    'Optional — skip and verify later in the app',
+  ];
+
   return (
-    <SafeView style={styles.container}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.keyboard}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.header}>
-            <Text style={styles.title}>Create account</Text>
-            <Text style={styles.subtitle}>Join the cheapest data hub</Text>
+    <AuthLayout
+      title={stepTitles[step - 1]}
+      subtitle={stepSubtitles[step - 1]}
+      step={step}
+      totalSteps={TOTAL_STEPS}
+      onBack={step > 1 ? () => setStep(step - 1) : undefined}
+      footer={
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Already have an account? </Text>
+          <TouchableOpacity onPress={() => navigation.navigate(ROUTES.LOGIN)}>
+            <Text style={styles.link}>Sign in</Text>
+          </TouchableOpacity>
+        </View>
+      }
+    >
+      {step === 1 && (
+        <>
+          <Input label="First name" placeholder="John" value={firstName} onChangeText={setFirstName} autoComplete="given-name" />
+          <Input label="Last name" placeholder="Doe" value={lastName} onChangeText={setLastName} autoComplete="family-name" />
+          <Input label="Phone (optional)" placeholder="08012345678" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          <Button title="Continue" onPress={goNextFromProfile} style={styles.actionBtn} />
+        </>
+      )}
+
+      {step === 2 && (
+        <>
+          <Input label="Email" placeholder="you@example.com" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+          <Input label="Password" placeholder="Min. 6 characters" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password-new" />
+          <Input label="Referral code (optional)" placeholder="Friend's code" value={referralCode} onChangeText={setReferralCode} autoCapitalize="characters" />
+          <Button title="Continue" onPress={goNextFromAccount} style={styles.actionBtn} />
+        </>
+      )}
+
+      {step === 3 && (
+        <>
+          <Text style={styles.identityHint}>
+            Adding NIN or BVN now unlocks your funding account faster.
+          </Text>
+          <View style={styles.idTypeRow}>
+            {(['nin', 'bvn'] as IdType[]).map((type) => (
+              <TouchableOpacity
+                key={type}
+                onPress={() => setIdType(type)}
+                style={[styles.idChip, idType === type && styles.idChipActive]}
+              >
+                <Text style={[styles.idChipText, idType === type && styles.idChipTextActive]}>
+                  {type.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
           <Input
-            label="Full name"
-            placeholder="John Doe"
-            value={name}
-            onChangeText={setName}
-            autoComplete="name"
+            label={`${idType.toUpperCase()} (optional)`}
+            placeholder={idType === 'nin' ? '11-digit NIN' : '11-digit BVN'}
+            value={idNumber}
+            onChangeText={(t) => setIdNumber(t.replace(/\D/g, '').slice(0, 11))}
+            keyboardType="number-pad"
           />
-          <Input
-            label="Email"
-            placeholder="you@example.com"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            autoComplete="email"
-          />
-          <Input
-            label="Phone (optional)"
-            placeholder="08012345678"
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-          />
-          <Input
-            label="Password"
-            placeholder="••••••••"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoComplete="password-new"
-          />
-          <Button
-            title="Sign up"
-            onPress={handleRegister}
-            loading={loading}
-            style={styles.btn}
-          />
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate(ROUTES.LOGIN)}>
-              <Text style={styles.link}>Sign in</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeView>
+          <Input label="Date of birth" placeholder="1990-01-15" value={dob} onChangeText={setDob} autoCapitalize="none" />
+          <Button title="Create account" onPress={() => submitRegistration(false)} loading={loading} style={styles.actionBtn} />
+          <Button title="Skip for now" variant="ghost" onPress={() => submitRegistration(true)} loading={loading} />
+        </>
+      )}
+    </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { backgroundColor: theme.colors.background },
-  keyboard: { flex: 1 },
-  scroll: {
-    flexGrow: 1,
-    padding: theme.spacing.lg,
-    paddingTop: theme.spacing.xxl,
-  },
-  header: { marginBottom: theme.spacing.xl },
-  title: {
-    fontFamily: theme.typography.fontFamilyBold,
-    fontSize: 28,
-    color: theme.colors.text,
-  },
-  subtitle: {
+  actionBtn: { marginTop: theme.spacing.sm },
+  identityHint: {
     fontFamily: theme.typography.fontFamily,
-    fontSize: 16,
+    fontSize: 13,
     color: theme.colors.textSecondary,
-    marginTop: theme.spacing.xs,
+    lineHeight: 20,
+    marginBottom: theme.spacing.md,
   },
-  btn: { marginTop: theme.spacing.md },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: theme.spacing.xl,
+  idTypeRow: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
+  idChip: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: theme.borderRadius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    backgroundColor: theme.colors.backgroundElevated,
   },
+  idChipActive: {
+    borderColor: theme.colors.primary,
+    backgroundColor: 'rgba(212, 175, 55, 0.12)',
+  },
+  idChipText: {
+    fontFamily: theme.typography.fontFamilySemiBold,
+    fontSize: 13,
+    color: theme.colors.textSecondary,
+  },
+  idChipTextActive: { color: theme.colors.primary },
+  footer: { flexDirection: 'row', justifyContent: 'center' },
   footerText: {
     fontFamily: theme.typography.fontFamily,
     fontSize: 14,
@@ -146,6 +209,6 @@ const styles = StyleSheet.create({
   link: {
     fontFamily: theme.typography.fontFamilySemiBold,
     fontSize: 14,
-    color: theme.colors.primary,
+    color: theme.colors.primaryLight,
   },
 });

@@ -11,6 +11,7 @@ import {
 } from '@expo-google-fonts/outfit';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
+import { AppLockProvider } from './src/context/AppLockContext';
 import { IntroGateProvider } from './src/context/IntroGateContext';
 import { ToastProvider } from './src/hooks';
 import { RootNavigator } from './src/navigation/RootNavigator';
@@ -36,10 +37,12 @@ export default function App() {
     <SafeAreaProvider>
       <IntroGateProvider>
         <AuthProvider>
-          <ToastProvider>
-            <StatusBar style="light" backgroundColor={theme.colors.background} />
-            <RootNavigator />
-          </ToastProvider>
+          <AppLockProvider>
+            <ToastProvider>
+              <StatusBar style="light" backgroundColor={theme.colors.background} />
+              <RootNavigator />
+            </ToastProvider>
+          </AppLockProvider>
         </AuthProvider>
       </IntroGateProvider>
     </SafeAreaProvider>

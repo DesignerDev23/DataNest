@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.designersorbit.inyassdata"
+      "bundleIdentifier": "com.inyassdata.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -23,7 +23,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.designersorbit.inyassdata"
+      "package": "com.inyassdata.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"

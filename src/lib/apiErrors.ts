@@ -6,10 +6,29 @@ type NavigationLike = {
 
 export function getApiErrorMessage(err: unknown): string {
   const axiosErr = err as {
-    response?: { status?: number; data?: { message?: string; error?: string } };
+    response?: {
+      status?: number;
+      data?: {
+        message?: string;
+        error?: string;
+        errors?: Array<{ field?: string; message?: string } | string>;
+      };
+    };
     message?: string;
   };
   const data = axiosErr.response?.data;
+
+  if (Array.isArray(data?.errors) && data.errors.length > 0) {
+    const parts = data.errors
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        const field = item.field ? `${item.field}: ` : '';
+        return `${field}${item.message ?? ''}`.trim();
+      })
+      .filter(Boolean);
+    if (parts.length > 0) return parts.join(' • ');
+  }
+
   return data?.message || data?.error || axiosErr.message || 'Something went wrong';
 }
 
@@ -35,6 +54,12 @@ export function handleApiError(
   if (navigation && (lower.includes('onboarding') || lower.includes('kyc') || lower.includes('identity'))) {
     toast?.show('Please complete account verification', 'error');
     navigation.navigate(ROUTES.KYC_ONBOARDING);
+    return msg;
+  }
+
+  if (navigation && lower.includes('transaction pin')) {
+    toast?.show('Set your 4-digit transaction PIN in Profile', 'error');
+    navigation.navigate(ROUTES.TRANSACTION_PIN);
     return msg;
   }
 

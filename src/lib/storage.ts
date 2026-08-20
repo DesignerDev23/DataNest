@@ -6,6 +6,7 @@ const ONBOARDING_DONE_KEY = 'datanest_onboarding_done';
 const KYC_ONBOARDING_DONE_KEY = 'datanest_kyc_onboarding_done';
 const EXPO_PUSH_TOKEN_KEY = 'datanest_expo_push_token';
 const USER_KEY = 'datanest_user';
+const HAS_TRANSACTION_PIN_KEY = 'datanest_has_transaction_pin';
 const SCHEDULED_PURCHASES_KEY = 'datanest_scheduled_purchases';
 const DATA_USAGE_KEY = 'datanest_data_usage';
 const DATA_USAGE_ENTRIES_KEY = 'datanest_data_usage_entries';
@@ -61,8 +62,21 @@ export const storage = {
   async setUser(userJson: string): Promise<void> {
     await SecureStore.setItemAsync(USER_KEY, userJson);
   },
+  async getHasTransactionPin(): Promise<boolean | null> {
+    const v = await SecureStore.getItemAsync(HAS_TRANSACTION_PIN_KEY);
+    if (v === 'true') return true;
+    if (v === 'false') return false;
+    return null;
+  },
+  async setHasTransactionPin(hasPin: boolean): Promise<void> {
+    await SecureStore.setItemAsync(HAS_TRANSACTION_PIN_KEY, hasPin ? 'true' : 'false');
+  },
+  async clearHasTransactionPin(): Promise<void> {
+    await SecureStore.deleteItemAsync(HAS_TRANSACTION_PIN_KEY);
+  },
   async clearUser(): Promise<void> {
     await SecureStore.deleteItemAsync(USER_KEY);
+    await SecureStore.deleteItemAsync(HAS_TRANSACTION_PIN_KEY);
   },
   async getScheduledPurchases(): Promise<string> {
     return (await SecureStore.getItemAsync(SCHEDULED_PURCHASES_KEY)) || '[]';

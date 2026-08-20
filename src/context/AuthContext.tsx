@@ -2,7 +2,9 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { storage } from '../lib/storage';
 import { api } from '../api/endpoints';
 import { registerPushWithBackend, unregisterPushFromBackend } from '../lib/pushNotifications';
+import { notifyFreshSession } from '../lib/appLockBridge';
 import { isKycGateComplete, parseOnboardingPayload } from '../lib/onboarding';
+import { extractHasTransactionPin, mergeUserPinFlag, parseUserEnvelope, probeHasTransactionPin } from '../lib/transactionPin';
 import type { AuthResponse, OnboardingInfo, RegisterPayload } from '../types/api';
 
 type User = {
@@ -10,6 +12,7 @@ type User = {
   email: string;
   name?: string;
   phone?: string;
+  hasTransactionPin?: boolean;
   [key: string]: unknown;
 };
 
@@ -22,7 +25,8 @@ function normalizeUser(u: Record<string, unknown>): User {
     (u.fullName as string) ||
     (first || last ? `${first} ${last}`.trim() : '') ||
     '';
-  return { ...u, name: name || undefined } as User;
+  const hasTransactionPin = extractHasTransactionPin(u);
+  return { ...u, name: name || undefined, hasTransactionPin } as User;
 }
 
 function parseAuthResponse(resData: unknown): {
@@ -44,10 +48,12 @@ function parseAuthResponse(resData: unknown): {
   if (!token) throw new Error('No token received');
   const user =
     typeof data?.user === 'object' && data.user ? data.user : { id: '', email: '' };
+  const hasTransactionPin =
+    extractHasTransactionPin(data) || extractHasTransactionPin(user);
   return {
     token,
     refreshToken: data?.refreshToken,
-    user,
+    user: { ...user, hasTransactionPin },
     onboarding: data?.onboarding,
     isAdmin: Boolean(data?.isAdmin),
   };
@@ -67,7 +73,7 @@ type AuthContextValue = AuthState & {
   register: (data: RegisterPayload) => Promise<OnboardingInfo | undefined>;
   logout: () => Promise<void>;
   setUser: (u: User | null) => void;
-  refreshUser: () => Promise<void>;
+  refreshUser: () => Promise<boolean>;
   refreshOnboardingStatus: () => Promise<boolean>;
   completeKycOnboarding: () => void;
 };
@@ -96,6 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (refreshToken) await storage.setRefreshToken(refreshToken);
       const userObj = normalizeUser(userRaw);
       await storage.setUser(JSON.stringify(userObj));
+      await storage.setHasTransactionPin(Boolean(userObj.hasTransactionPin));
       const completed = isKycGateComplete(onboarding);
       await storage.setKycOnboardingDone(completed);
       setState({
@@ -133,11 +140,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loadStoredAuth = useCallback(async () => {
     try {
-      const [token, userJson] = await Promise.all([storage.getToken(), storage.getUser()]);
+      const [token, userJson, storedPin] = await Promise.all([
+        storage.getToken(),
+        storage.getUser(),
+        storage.getHasTransactionPin(),
+      ]);
       if (token && userJson) {
         try {
           const parsed = JSON.parse(userJson) as Record<string, unknown>;
-          const user = normalizeUser(parsed);
+          const merged =
+            storedPin === true
+              ? { ...parsed, hasTransactionPin: true }
+              : storedPin === false
+                ? { ...parsed, hasTransactionPin: false }
+                : parsed;
+          const user = normalizeUser(merged);
           const storedKycDone = await storage.isKycOnboardingDone();
           setState({
             user,
@@ -185,6 +202,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const resData = (res.data as { data?: AuthResponse })?.data ?? res.data;
     const { token, refreshToken, user, onboarding, isAdmin } = parseAuthResponse(resData);
     await applySession(token, refreshToken, user, onboarding, isAdmin);
+    notifyFreshSession();
     setState((s) => ({ ...s, isLoading: true }));
     await refreshOnboardingStatus();
     setState((s) => ({ ...s, isLoading: false }));
@@ -205,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         onboarding,
         isAdmin
       );
+      notifyFreshSession();
       await refreshOnboardingStatus();
       return onboarding;
     },
@@ -233,21 +252,83 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setUser = useCallback((user: User | null) => {
     const normalized = user ? normalizeUser(user as Record<string, unknown>) : null;
     setState((s) => ({ ...s, user: normalized }));
-    if (normalized) storage.setUser(JSON.stringify(normalized));
+    if (normalized) {
+      storage.setUser(JSON.stringify(normalized));
+      storage.setHasTransactionPin(Boolean(normalized.hasTransactionPin));
+    }
   }, []);
 
-  const refreshUser = useCallback(async () => {
-    try {
-      const res = await api.profile.get();
-      const raw = (res.data as { data?: Record<string, unknown> })?.data ?? res.data;
-      if (raw && typeof raw === 'object') {
-        const user = normalizeUser(raw as Record<string, unknown>);
-        setState((s) => ({ ...s, user }));
-        await storage.setUser(JSON.stringify(user));
+  const refreshUser = useCallback(async (): Promise<boolean> => {
+    const applyPayload = async (payload: Record<string, unknown> | null): Promise<boolean> => {
+      if (!payload) return false;
+      let hasPin = false;
+      setState((s) => {
+        const merged = mergeUserPinFlag({ ...(s.user ?? {}), ...payload });
+        const user = normalizeUser(merged);
+        hasPin = Boolean(user.hasTransactionPin);
+        storage.setUser(JSON.stringify(user));
+        storage.setHasTransactionPin(hasPin);
+        return { ...s, user };
+      });
+      return hasPin;
+    };
+
+    for (const fetcher of [() => api.auth.getMe(), () => api.profile.get()] as const) {
+      try {
+        const res = await fetcher();
+        const payload = parseUserEnvelope(res.data);
+        if (payload) {
+          return applyPayload(payload);
+        }
+      } catch {
+        // try next source
       }
-    } catch {
-      // ignore
     }
+
+    const storedPin = await storage.getHasTransactionPin();
+    if (storedPin !== null) {
+      setState((s) => {
+        if (!s.user) return s;
+        const user = normalizeUser({ ...s.user, hasTransactionPin: storedPin });
+        storage.setUser(JSON.stringify(user));
+        return { ...s, user };
+      });
+      return storedPin;
+    }
+
+    const userJson = await storage.getUser();
+    if (userJson) {
+      try {
+        const parsed = JSON.parse(userJson) as Record<string, unknown>;
+        if (extractHasTransactionPin(parsed)) {
+          setState((s) => {
+            if (!s.user) return s;
+            const user = normalizeUser({ ...s.user, hasTransactionPin: true });
+            return { ...s, user };
+          });
+          return true;
+        }
+      } catch {
+        // ignore invalid json
+      }
+    }
+
+    const probed = await probeHasTransactionPin(
+      (body) => api.auth.updateTransactionPin(body),
+      (body) => api.auth.setTransactionPin(body)
+    );
+    if (probed !== null) {
+      await storage.setHasTransactionPin(probed);
+      setState((s) => {
+        if (!s.user) return s;
+        const user = normalizeUser({ ...s.user, hasTransactionPin: probed });
+        storage.setUser(JSON.stringify(user));
+        return { ...s, user };
+      });
+      return probed;
+    }
+
+    return false;
   }, []);
 
   const completeKycOnboarding = useCallback(() => {

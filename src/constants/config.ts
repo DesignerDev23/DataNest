@@ -1,6 +1,11 @@
 export const APP_NAME = 'Inyass Data';
 export const APP_TAGLINE = 'Cheapest data & airtime hub';
 
+/** WhatsApp support — 0712 015 0079 */
+export const WHATSAPP_SUPPORT_NUMBER = '2347120150079';
+export const WHATSAPP_SUPPORT_DISPLAY = '0712 015 0079';
+export const WHATSAPP_SUPPORT_URL = `https://wa.me/${WHATSAPP_SUPPORT_NUMBER}`;
+
 export const ASSETS = {
   icon: require('../../assets/Inyass Icon.png'),
   watermark: require('../../assets/reflica.jpeg'),
@@ -39,6 +44,8 @@ export const ROUTES = {
   REFERRALS: 'Referrals',
   EDIT_PROFILE: 'EditProfile',
   CHANGE_PASSWORD: 'ChangePassword',
+  DELETE_ACCOUNT: 'DeleteAccount',
+  TRANSACTION_PIN: 'TransactionPin',
   DATA_SCHEDULER: 'DataScheduler',
   SCHEDULED_LIST: 'ScheduledList',
   DATA_USAGE_TRACKER: 'DataUsageTracker',

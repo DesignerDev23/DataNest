@@ -24,6 +24,15 @@ export const api = {
       firstName: string;
       lastName: string;
     }) => client.post('/auth/onboarding/complete', body),
+    setTransactionPin: (body: { transactionPin: string }) =>
+      client.put('/auth/transaction-pin', body),
+    updateTransactionPin: (body: {
+      currentTransactionPin: string;
+      transactionPin: string;
+    }) => client.put('/auth/transaction-pin', body),
+    getMe: () => client.get('/auth/me'),
+    deleteAccount: (password: string) =>
+      client.delete('/auth/account', { data: { password } }),
   },
   banking: {
     getVirtualAccount: () => client.get('/banking/virtual-account'),
@@ -50,6 +59,7 @@ export const api = {
         phone: string;
         planId?: string;
         planName?: string;
+        transactionPin: string;
       },
       idempotencyKey?: string
     ) =>
@@ -61,6 +71,7 @@ export const api = {
           phoneNumber: body.phone,
           planId: body.planId ?? body.serviceId,
           planName: body.planName ?? '',
+          transactionPin: body.transactionPin,
         },
         idempotencyHeaders(idempotencyKey)
       ),
@@ -69,6 +80,7 @@ export const api = {
         network: string;
         phone: string;
         amount: number;
+        transactionPin: string;
       },
       idempotencyKey?: string
     ) =>
@@ -78,42 +90,79 @@ export const api = {
           network: body.network.toLowerCase(),
           phoneNumber: body.phone,
           amount: body.amount,
+          transactionPin: body.transactionPin,
         },
         idempotencyHeaders(idempotencyKey)
       ),
     electricity: (
       body: {
-        serviceId: string;
+        serviceId?: string;
         provider: string;
         meterNumber: string;
         meterType?: string;
-        amount?: number;
-        phone?: string;
+        amount: number;
+        phone: string;
+        transactionPin: string;
       },
       idempotencyKey?: string
     ) =>
-      client.post('/vtu/electricity', body, idempotencyHeaders(idempotencyKey)),
+      client.post(
+        '/vtu/electricity',
+        {
+          serviceId: body.serviceId,
+          provider: body.provider,
+          meterNumber: body.meterNumber,
+          meterType: body.meterType,
+          amount: body.amount,
+          phoneNumber: body.phone,
+          transactionPin: body.transactionPin,
+        },
+        idempotencyHeaders(idempotencyKey)
+      ),
     cable: (
       body: {
         serviceId: string;
         provider: string;
         planCode?: string;
         smartCardNumber: string;
-        phone?: string;
+        phone: string;
+        transactionPin: string;
       },
       idempotencyKey?: string
     ) =>
-      client.post('/vtu/cable', body, idempotencyHeaders(idempotencyKey)),
+      client.post(
+        '/vtu/cable',
+        {
+          serviceId: body.serviceId,
+          provider: body.provider,
+          planCode: body.planCode,
+          smartCardNumber: body.smartCardNumber,
+          phoneNumber: body.phone,
+          transactionPin: body.transactionPin,
+        },
+        idempotencyHeaders(idempotencyKey)
+      ),
     exam: (
       body: {
         serviceId: string;
         examType: string;
         quantity?: number;
-        phone?: string;
+        phone: string;
+        transactionPin: string;
       },
       idempotencyKey?: string
     ) =>
-      client.post('/vtu/exam', body, idempotencyHeaders(idempotencyKey)),
+      client.post(
+        '/vtu/exam',
+        {
+          serviceId: body.serviceId,
+          examType: body.examType,
+          quantity: body.quantity,
+          phoneNumber: body.phone,
+          transactionPin: body.transactionPin,
+        },
+        idempotencyHeaders(idempotencyKey)
+      ),
     orders: (params?: { limit?: number; offset?: number }) =>
       client.get('/vtu/orders', { params }),
   },

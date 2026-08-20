@@ -14,6 +14,7 @@ import { Input } from '../../components/Input';
 import { theme } from '../../constants/theme';
 import { api } from '../../api/endpoints';
 import { useToast } from '../../hooks';
+import { usePurchasePin } from '../../hooks/usePurchasePin';
 import { fetchServices } from '../../lib/services';
 import type { CatalogService } from '../../types/api';
 import { handleApiError } from '../../lib/apiErrors';
@@ -41,6 +42,7 @@ export function ExamPinsScreen({ navigation }: ExamPinsScreenProps) {
   const [loadingPlans, setLoadingPlans] = useState(false);
   const [loading, setLoading] = useState(false);
   const toast = useToast();
+  const { requestPin, pinModal, setPinLoading } = usePurchasePin(navigation);
 
   const loadPlans = useCallback(async (type: string) => {
     setLoadingPlans(true);
@@ -71,7 +73,12 @@ export function ExamPinsScreen({ navigation }: ExamPinsScreenProps) {
       toast.show('Select an exam pin product', 'error');
       return;
     }
+
+    const transactionPin = await requestPin();
+    if (!transactionPin) return;
+
     setLoading(true);
+    setPinLoading(true);
     const plan = selectedPlan;
     const qty = parseInt(quantity, 10) || 1;
     const receiptBase = {
@@ -91,6 +98,7 @@ export function ExamPinsScreen({ navigation }: ExamPinsScreenProps) {
         examType,
         quantity: qty,
         phone: phone.trim(),
+        transactionPin,
       });
       const reference = extractTransactionReference(res.data) ?? buildReferenceFallback();
       setPhone('');
@@ -109,10 +117,12 @@ export function ExamPinsScreen({ navigation }: ExamPinsScreenProps) {
       });
     } finally {
       setLoading(false);
+      setPinLoading(false);
     }
   };
 
   return (
+    <>
     <SafeView style={styles.container} edges={['left', 'right']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>Exam pins</Text>
@@ -176,6 +186,8 @@ export function ExamPinsScreen({ navigation }: ExamPinsScreenProps) {
         <Button title="Buy pin(s)" onPress={handlePurchase} loading={loading} style={styles.buyBtn} />
       </ScrollView>
     </SafeView>
+    {pinModal}
+    </>
   );
 }
 

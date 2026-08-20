@@ -7,6 +7,7 @@ import { useIntroGate } from '../context/IntroGateContext';
 import { ROUTES } from '../constants/config';
 import { ScheduleRunner } from '../components/ScheduleRunner';
 import { NotificationWatcher } from '../components/NotificationWatcher';
+import { AppLockOverlay } from '../components/AppLockOverlay';
 import { SplashScreen } from '../screens/auth/SplashScreen';
 import { OnboardingScreen } from '../screens/auth/OnboardingScreen';
 import { KycOnboardingScreen } from '../screens/auth/KycOnboardingScreen';
@@ -66,13 +67,19 @@ export function RootNavigator() {
   }
 
   if (!onboardingCompleted) {
-    return <KycOnboardingScreen onComplete={() => {}} />;
+    return (
+      <>
+        <KycOnboardingScreen onComplete={() => {}} />
+        <AppLockOverlay />
+      </>
+    );
   }
 
   return (
     <>
       <NotificationWatcher />
       <ScheduleRunner />
+      <AppLockOverlay />
       <NavigationContainer ref={navigationRef}>
         <Stack.Navigator
           screenOptions={{

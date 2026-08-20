@@ -39,6 +39,7 @@ export type AuthResponse = {
   token?: string;
   onboarding?: OnboardingInfo;
   isAdmin?: boolean;
+  hasTransactionPin?: boolean;
 };
 
 export type RegisterPayload = {
@@ -51,6 +52,7 @@ export type RegisterPayload = {
   dob?: string;
   nin?: string;
   bvn?: string;
+  transactionPin?: string;
 };
 
 export type CatalogService = {

@@ -16,6 +16,7 @@ import { getScreenPadding } from '../../constants/layout';
 import ScreenHeader from '../../components/ScreenHeader';
 import { api } from '../../api/endpoints';
 import { useToast } from '../../hooks';
+import { usePurchasePin } from '../../hooks/usePurchasePin';
 import { Icons } from '../../components/Icons';
 import { NETWORKS, ROUTES } from '../../constants/config';
 import type { Network } from '../../constants/config';
@@ -45,6 +46,7 @@ export function GroupDataScreen({ navigation }: GroupDataScreenProps) {
   const [selectedPlan, setSelectedPlan] = useState<CatalogService | null>(null);
   const [loading, setLoading] = useState(false);
   const toast = useToast();
+  const { requestPin, pinModal, setPinLoading } = usePurchasePin(navigation);
 
   const loadPlans = useCallback(async (net: string) => {
     setLoadingPlans(true);
@@ -89,7 +91,12 @@ export function GroupDataScreen({ navigation }: GroupDataScreenProps) {
       toast.show('Select a data plan', 'error');
       return;
     }
+
+    const transactionPin = await requestPin();
+    if (!transactionPin) return;
+
     setLoading(true);
+    setPinLoading(true);
     const plan = selectedPlan;
     const totalAmount = plan.sellingPrice * validPhones.length;
     const receiptBase = {
@@ -112,6 +119,7 @@ export function GroupDataScreen({ navigation }: GroupDataScreenProps) {
           phone: phone.trim(),
           planId: plan.id,
           planName: plan.name,
+          transactionPin,
         });
       }
       const reference = extractTransactionReference(lastRes) ?? buildReferenceFallback();
@@ -132,10 +140,12 @@ export function GroupDataScreen({ navigation }: GroupDataScreenProps) {
       });
     } finally {
       setLoading(false);
+      setPinLoading(false);
     }
   };
 
   return (
+    <>
     <SafeView style={styles.container} edges={['left', 'right']}>
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingHorizontal: pad }]}
@@ -250,6 +260,8 @@ export function GroupDataScreen({ navigation }: GroupDataScreenProps) {
         <View style={styles.bottomPad} />
       </ScrollView>
     </SafeView>
+    {pinModal}
+    </>
   );
 }
 

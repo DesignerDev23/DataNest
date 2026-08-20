@@ -7,6 +7,8 @@ import ScreenHeader from '../../components/ScreenHeader';
 import { theme } from '../../constants/theme';
 import { api } from '../../api/endpoints';
 import { NETWORKS } from '../../constants/config';
+import { useToast } from '../../hooks';
+import { usePurchasePin } from '../../hooks/usePurchasePin';
 import {
   showPurchaseResult,
   extractTransactionReference,
@@ -29,6 +31,8 @@ export function AirtimeScreen({ navigation }: AirtimeScreenProps) {
   const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('');
   const [loading, setLoading] = useState(false);
+  const toast = useToast();
+  const { requestPin, pinModal, setPinLoading } = usePurchasePin(navigation);
 
   const handlePurchase = async () => {
     const phoneTrimmed = phone.trim();
@@ -47,7 +51,11 @@ export function AirtimeScreen({ navigation }: AirtimeScreenProps) {
       return;
     }
 
+    const transactionPin = await requestPin();
+    if (!transactionPin) return;
+
     setLoading(true);
+    setPinLoading(true);
     const receiptBase = {
       serviceType: 'airtime',
       serviceLabel: 'Airtime purchase',
@@ -62,6 +70,7 @@ export function AirtimeScreen({ navigation }: AirtimeScreenProps) {
         network,
         phone: phoneTrimmed,
         amount: parsedAmount,
+        transactionPin,
       });
       const reference = extractTransactionReference(res.data) ?? buildReferenceFallback();
       setAmount('');
@@ -81,73 +90,77 @@ export function AirtimeScreen({ navigation }: AirtimeScreenProps) {
       });
     } finally {
       setLoading(false);
+      setPinLoading(false);
     }
   };
 
   return (
-    <SafeView style={styles.container} edges={['left', 'right']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <ScreenHeader title="Buy airtime" subtitle="Enter number, network, and amount" />
+    <>
+      <SafeView style={styles.container} edges={['left', 'right']}>
+        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          <ScreenHeader title="Buy airtime" subtitle="Enter number, network, and amount" />
 
-        <Text style={styles.fieldLabel}>Network</Text>
-        <View style={styles.networkRow}>
-          {NETWORKS.map((n) => {
-            const active = network === n;
-            return (
-              <TouchableOpacity
-                key={n}
-                onPress={() => setNetwork(n)}
-                style={[styles.networkChip, active && styles.networkChipActive]}
-              >
-                <Text style={[styles.networkChipText, active && styles.networkChipTextActive]}>{n}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+          <Text style={styles.fieldLabel}>Network</Text>
+          <View style={styles.networkRow}>
+            {NETWORKS.map((n) => {
+              const active = network === n;
+              return (
+                <TouchableOpacity
+                  key={n}
+                  onPress={() => setNetwork(n)}
+                  style={[styles.networkChip, active && styles.networkChipActive]}
+                >
+                  <Text style={[styles.networkChipText, active && styles.networkChipTextActive]}>{n}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
-        <Input
-          label="Phone number"
-          placeholder="08012345678"
-          value={phone}
-          onChangeText={setPhone}
-          keyboardType="phone-pad"
-        />
+          <Input
+            label="Phone number"
+            placeholder="08012345678"
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+          />
 
-        <Input
-          label="Amount (₦)"
-          placeholder="e.g. 500"
-          value={amount}
-          onChangeText={(t) => setAmount(t.replace(/[^\d]/g, ''))}
-          keyboardType="number-pad"
-        />
+          <Input
+            label="Amount (₦)"
+            placeholder="e.g. 500"
+            value={amount}
+            onChangeText={(t) => setAmount(t.replace(/[^\d]/g, ''))}
+            keyboardType="number-pad"
+          />
 
-        <Text style={styles.quickLabel}>Quick amounts</Text>
-        <View style={styles.quickRow}>
-          {QUICK_AMOUNTS.map((value) => {
-            const active = amount === String(value);
-            return (
-              <TouchableOpacity
-                key={value}
-                onPress={() => setAmount(String(value))}
-                style={[styles.quickChip, active && styles.quickChipActive]}
-              >
-                <Text style={[styles.quickChipText, active && styles.quickChipTextActive]}>
-                  ₦{value.toLocaleString()}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+          <Text style={styles.quickLabel}>Quick amounts</Text>
+          <View style={styles.quickRow}>
+            {QUICK_AMOUNTS.map((value) => {
+              const active = amount === String(value);
+              return (
+                <TouchableOpacity
+                  key={value}
+                  onPress={() => setAmount(String(value))}
+                  style={[styles.quickChip, active && styles.quickChipActive]}
+                >
+                  <Text style={[styles.quickChipText, active && styles.quickChipTextActive]}>
+                    ₦{value.toLocaleString()}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
-        {amount ? (
-          <Text style={styles.summary}>
-            Sending ₦{Number(amount).toLocaleString()} {network} airtime to {phone || '…'}
-          </Text>
-        ) : null}
+          {amount ? (
+            <Text style={styles.summary}>
+              Sending ₦{Number(amount).toLocaleString()} {network} airtime to {phone || '…'}
+            </Text>
+          ) : null}
 
-        <Button title="Buy airtime" onPress={handlePurchase} loading={loading} style={styles.buyBtn} />
-      </ScrollView>
-    </SafeView>
+          <Button title="Buy airtime" onPress={handlePurchase} loading={loading} style={styles.buyBtn} />
+        </ScrollView>
+      </SafeView>
+      {pinModal}
+    </>
   );
 }
 

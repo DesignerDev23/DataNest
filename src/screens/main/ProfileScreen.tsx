@@ -17,6 +17,7 @@ import ScreenHeader from '../../components/ScreenHeader';
 import { useAuth } from '../../context/AuthContext';
 import { ROUTES } from '../../constants/config';
 import { Icons } from '../../components/Icons';
+import { WhatsAppSupportRow } from '../../components/FloatingWhatsAppButton';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 type ProfileScreenProps = {
@@ -26,7 +27,9 @@ type ProfileScreenProps = {
 const ACCOUNT_ITEMS = [
   { label: 'Edit profile', route: ROUTES.EDIT_PROFILE, icon: Icons.Create },
   { label: 'Change password', route: ROUTES.CHANGE_PASSWORD, icon: Icons.LockClosed },
+  { label: 'Transaction PIN', route: ROUTES.TRANSACTION_PIN, icon: Icons.LockClosed },
   { label: 'Referrals', route: ROUTES.REFERRALS, icon: Icons.People },
+  { label: 'Delete account', route: ROUTES.DELETE_ACCOUNT, icon: Icons.Trash, destructive: true },
 ] as const;
 
 const APP_ITEMS = [
@@ -41,7 +44,12 @@ function MenuSection({
   onPress,
 }: {
   title: string;
-  items: readonly { label: string; route: string; icon: React.ComponentType<{ size?: number; color?: string }> }[];
+  items: readonly {
+    label: string;
+    route: string;
+    icon: React.ComponentType<{ size?: number; color?: string }>;
+    destructive?: boolean;
+  }[];
   onPress: (route: string) => void;
 }) {
   return (
@@ -61,7 +69,9 @@ function MenuSection({
               <View style={styles.menuIconWrap}>
                 <Icon size={20} color={theme.colors.primary} />
               </View>
-              <Text style={styles.menuLabel}>{item.label}</Text>
+              <Text style={[styles.menuLabel, item.destructive && styles.menuLabelDestructive]}>
+                {item.label}
+              </Text>
               <Icons.ChevronForward size={18} color={theme.colors.textMuted} />
             </TouchableOpacity>
           );
@@ -112,6 +122,14 @@ export function ProfileScreen({ navigation }: ProfileScreenProps) {
         </View>
 
         <MenuSection title="Account" items={ACCOUNT_ITEMS} onPress={(route) => navigation.navigate(route)} />
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Support</Text>
+          <View style={styles.sectionCard}>
+            <WhatsAppSupportRow />
+          </View>
+        </View>
+
         <MenuSection title="App" items={APP_ITEMS} onPress={(route) => navigation.navigate(route)} />
 
         <Button title="Log out" variant="outline" onPress={() => logout()} style={styles.logoutBtn} />
@@ -132,13 +150,13 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.xl,
     paddingHorizontal: theme.spacing.lg,
     marginBottom: theme.spacing.xl,
-    ...theme.shadows.gold,
+    ...theme.shadows.md,
   },
   avatarRing: {
     borderRadius: 52,
     overflow: 'hidden',
     marginBottom: theme.spacing.md,
-    ...theme.shadows.gold,
+    ...theme.shadows.md,
   },
   avatarGradient: {
     width: 80,
@@ -228,6 +246,9 @@ const styles = StyleSheet.create({
     fontFamily: theme.typography.fontFamilyMedium,
     fontSize: 16,
     color: theme.colors.text,
+  },
+  menuLabelDestructive: {
+    color: theme.colors.error,
   },
   logoutBtn: { marginTop: theme.spacing.sm },
 });

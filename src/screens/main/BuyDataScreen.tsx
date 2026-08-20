@@ -18,6 +18,7 @@ import { getScreenPadding, TAB_BAR_PADDING_BOTTOM } from '../../constants/layout
 import ScreenHeader from '../../components/ScreenHeader';
 import { api } from '../../api/endpoints';
 import { useToast } from '../../hooks';
+import { usePurchasePin } from '../../hooks/usePurchasePin';
 import { Icons } from '../../components/Icons';
 import { NETWORKS, ROUTES } from '../../constants/config';
 import type { Network } from '../../constants/config';
@@ -47,6 +48,7 @@ export function BuyDataScreen({ navigation }: BuyDataScreenProps) {
   const [selectedPlan, setSelectedPlan] = useState<CatalogService | null>(null);
   const [purchasing, setPurchasing] = useState(false);
   const toast = useToast();
+  const { requestPin, pinModal, setPinLoading } = usePurchasePin(navigation);
 
   const loadPlans = useCallback(
     async (net: string) => {
@@ -82,7 +84,12 @@ export function BuyDataScreen({ navigation }: BuyDataScreenProps) {
       toast.show('Select a data plan', 'error');
       return;
     }
+
+    const transactionPin = await requestPin();
+    if (!transactionPin) return;
+
     setPurchasing(true);
+    setPinLoading(true);
     const plan = selectedPlan;
     const receiptBase = {
       serviceType: 'data',
@@ -101,6 +108,7 @@ export function BuyDataScreen({ navigation }: BuyDataScreenProps) {
         phone: phone.trim(),
         planId: plan.id,
         planName: plan.name,
+        transactionPin,
       });
       const reference = extractTransactionReference(res.data) ?? buildReferenceFallback();
       setSelectedPlan(null);
@@ -120,10 +128,12 @@ export function BuyDataScreen({ navigation }: BuyDataScreenProps) {
       });
     } finally {
       setPurchasing(false);
+      setPinLoading(false);
     }
   };
 
   return (
+    <>
     <SafeView style={styles.container}>
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingHorizontal: pad, paddingBottom: TAB_BAR_PADDING_BOTTOM }]}
@@ -165,7 +175,9 @@ export function BuyDataScreen({ navigation }: BuyDataScreenProps) {
           {loadingPlans ? (
             <ActivityIndicator size="large" color={theme.colors.primary} style={styles.loader} />
           ) : plans.length === 0 ? (
-            <Text style={styles.emptyPlans}>No plans for {network} right now. Try again shortly.</Text>
+            <Text style={styles.emptyPlans}>
+              No {network} plans available yet. Pull down to refresh or contact support on WhatsApp if admin recently added plans.
+            </Text>
           ) : (
             <View style={styles.plansList}>
               {plans.map((plan) => {
@@ -260,6 +272,8 @@ export function BuyDataScreen({ navigation }: BuyDataScreenProps) {
         </View>
       </ScrollView>
     </SafeView>
+    {pinModal}
+  </>
   );
 }
 

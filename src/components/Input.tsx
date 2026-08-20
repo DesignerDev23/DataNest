@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   TextInput,
@@ -6,8 +6,10 @@ import {
   StyleSheet,
   TextInputProps,
   ViewStyle,
+  TouchableOpacity,
 } from 'react-native';
 import { theme } from '../constants/theme';
+import { Icons } from './Icons';
 
 type InputProps = TextInputProps & {
   label?: string;
@@ -15,6 +17,8 @@ type InputProps = TextInputProps & {
   containerStyle?: ViewStyle;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
+  /** Show eye toggle when secureTextEntry is true. Default: true */
+  showPasswordToggle?: boolean;
 };
 
 export function Input({
@@ -24,8 +28,32 @@ export function Input({
   leftIcon,
   rightIcon,
   style,
+  secureTextEntry,
+  showPasswordToggle = true,
   ...props
 }: InputProps) {
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const isPasswordField = Boolean(secureTextEntry);
+  const canTogglePassword = isPasswordField && showPasswordToggle;
+  const hidden = isPasswordField && !passwordVisible;
+
+  const trailingIcon =
+    rightIcon ??
+    (canTogglePassword ? (
+      <TouchableOpacity
+        onPress={() => setPasswordVisible((v) => !v)}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        accessibilityRole="button"
+        accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'}
+      >
+        {passwordVisible ? (
+          <Icons.EyeOff size={20} color={theme.colors.textMuted} />
+        ) : (
+          <Icons.Eye size={20} color={theme.colors.textMuted} />
+        )}
+      </TouchableOpacity>
+    ) : null);
+
   return (
     <View style={[styles.container, containerStyle]}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
@@ -36,12 +64,13 @@ export function Input({
           style={[
             styles.input,
             leftIcon ? styles.inputWithLeft : null,
-            rightIcon ? styles.inputWithRight : null,
+            trailingIcon ? styles.inputWithRight : null,
             style,
           ]}
+          secureTextEntry={hidden}
           {...props}
         />
-        {rightIcon ? <View style={styles.rightIcon}>{rightIcon}</View> : null}
+        {trailingIcon ? <View style={styles.rightIcon}>{trailingIcon}</View> : null}
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>

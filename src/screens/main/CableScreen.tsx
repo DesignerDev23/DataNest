@@ -14,6 +14,7 @@ import { Input } from '../../components/Input';
 import { theme } from '../../constants/theme';
 import { api } from '../../api/endpoints';
 import { useToast } from '../../hooks';
+import { usePurchasePin } from '../../hooks/usePurchasePin';
 import { fetchServices } from '../../lib/services';
 import type { CatalogService } from '../../types/api';
 import { handleApiError } from '../../lib/apiErrors';
@@ -41,6 +42,7 @@ export function CableScreen({ navigation }: CableScreenProps) {
   const [loadingPlans, setLoadingPlans] = useState(false);
   const [loading, setLoading] = useState(false);
   const toast = useToast();
+  const { requestPin, pinModal, setPinLoading } = usePurchasePin(navigation);
 
   const loadPlans = useCallback(async (prov: string) => {
     setLoadingPlans(true);
@@ -66,23 +68,35 @@ export function CableScreen({ navigation }: CableScreenProps) {
   );
 
   const handlePurchase = async () => {
-    if (!smartCardNumber.trim()) {
+    const card = smartCardNumber.trim();
+    const phoneTrimmed = phone.trim();
+
+    if (!card) {
       toast.show('Enter smart card number', 'error');
+      return;
+    }
+    if (!phoneTrimmed || phoneTrimmed.length < 10) {
+      toast.show('Enter a valid phone number', 'error');
       return;
     }
     if (!selectedPlan) {
       toast.show('Select a subscription plan', 'error');
       return;
     }
+
+    const transactionPin = await requestPin();
+    if (!transactionPin) return;
+
     setLoading(true);
+    setPinLoading(true);
     const plan = selectedPlan;
     const receiptBase = {
       serviceType: 'cable',
       serviceLabel: 'Cable TV',
       amount: plan.sellingPrice,
       provider,
-      smartCardNumber: smartCardNumber.trim(),
-      phone: phone.trim() || undefined,
+      smartCardNumber: card,
+      phone: phoneTrimmed,
       planName: plan.name,
       date: formatReceiptDate(),
     };
@@ -91,9 +105,10 @@ export function CableScreen({ navigation }: CableScreenProps) {
       const res = await api.vtu.cable({
         serviceId: plan.id,
         provider,
-        smartCardNumber: smartCardNumber.trim(),
+        smartCardNumber: card,
         planCode: plan.planCode,
-        phone: phone.trim() || undefined,
+        phone: phoneTrimmed,
+        transactionPin,
       });
       const reference = extractTransactionReference(res.data) ?? buildReferenceFallback();
       setSmartCardNumber('');
@@ -113,10 +128,12 @@ export function CableScreen({ navigation }: CableScreenProps) {
       });
     } finally {
       setLoading(false);
+      setPinLoading(false);
     }
   };
 
   return (
+    <>
     <SafeView style={styles.container} edges={['left', 'right']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>Cable TV</Text>
@@ -161,7 +178,7 @@ export function CableScreen({ navigation }: CableScreenProps) {
           keyboardType="number-pad"
         />
         <Input
-          label="Phone (optional)"
+          label="Phone number"
           placeholder="08012345678"
           value={phone}
           onChangeText={setPhone}
@@ -177,6 +194,8 @@ export function CableScreen({ navigation }: CableScreenProps) {
         <Button title="Subscribe" onPress={handlePurchase} loading={loading} style={styles.buyBtn} />
       </ScrollView>
     </SafeView>
+    {pinModal}
+    </>
   );
 }
 

@@ -3,11 +3,13 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { AuthLayout } from '../../components/AuthLayout';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
+import { PasswordStrengthIndicator, isPasswordValid } from '../../components/PasswordStrengthIndicator';
 import { theme } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../hooks';
 import { ROUTES } from '../../constants/config';
 import { isKycGateComplete } from '../../lib/onboarding';
+import { getApiErrorMessage } from '../../lib/apiErrors';
 import type { RegisterPayload } from '../../types/api';
 
 type RegisterScreenProps = {
@@ -26,6 +28,7 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [transactionPin, setTransactionPin] = useState('');
   const [referralCode, setReferralCode] = useState(route?.params?.referralCode ?? '');
   const [idType, setIdType] = useState<IdType>('nin');
   const [idNumber, setIdNumber] = useState('');
@@ -51,8 +54,16 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
       toast.show('Enter a valid email address', 'error');
       return;
     }
-    if (password.length < 6) {
-      toast.show('Password must be at least 6 characters', 'error');
+    if (password.length < 8) {
+      toast.show('Password must be at least 8 characters', 'error');
+      return;
+    }
+    if (!isPasswordValid(password)) {
+      toast.show('Password must include upper, lower case and a number', 'error');
+      return;
+    }
+    if (transactionPin && transactionPin.length !== 4) {
+      toast.show('Transaction PIN must be exactly 4 digits', 'error');
       return;
     }
     setStep(3);
@@ -75,8 +86,23 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
 
     if (!skipIdentity && idNumber.trim()) {
       payload.dob = dob.trim();
-      if (idType === 'nin') payload.nin = idNumber.trim();
-      else payload.bvn = idNumber.trim();
+      if (idType === 'nin') {
+        if (idNumber.trim().length !== 11) {
+          toast.show('NIN must be 11 digits', 'error');
+          return;
+        }
+        payload.nin = idNumber.trim();
+      } else {
+        if (idNumber.trim().length !== 11) {
+          toast.show('BVN must be 11 digits', 'error');
+          return;
+        }
+        payload.bvn = idNumber.trim();
+      }
+    }
+
+    if (transactionPin.length === 4) {
+      payload.transactionPin = transactionPin;
     }
 
     setLoading(true);
@@ -87,10 +113,7 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
         'success'
       );
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Registration failed';
-      toast.show(msg, 'error');
+      toast.show(getApiErrorMessage(err), 'error');
     } finally {
       setLoading(false);
     }
@@ -131,7 +154,17 @@ export function RegisterScreen({ navigation, route }: RegisterScreenProps) {
       {step === 2 && (
         <>
           <Input label="Email" placeholder="you@example.com" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-          <Input label="Password" placeholder="Min. 6 characters" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password-new" />
+          <Input label="Password" placeholder="Min. 8 characters" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password-new" />
+          <PasswordStrengthIndicator password={password} />
+          <Input
+            label="Transaction PIN (optional)"
+            placeholder="4-digit PIN for purchases"
+            value={transactionPin}
+            onChangeText={(t) => setTransactionPin(t.replace(/\D/g, '').slice(0, 4))}
+            keyboardType="number-pad"
+            secureTextEntry
+            maxLength={4}
+          />
           <Input label="Referral code (optional)" placeholder="Friend's code" value={referralCode} onChangeText={setReferralCode} autoCapitalize="characters" />
           <Button title="Continue" onPress={goNextFromAccount} style={styles.actionBtn} />
         </>

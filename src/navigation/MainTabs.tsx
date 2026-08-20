@@ -27,12 +27,15 @@ import { ReferralsScreen } from '../screens/main/ReferralsScreen';
 import { NotificationsScreen } from '../screens/main/NotificationsScreen';
 import { EditProfileScreen } from '../screens/main/EditProfileScreen';
 import { ChangePasswordScreen } from '../screens/main/ChangePasswordScreen';
+import { DeleteAccountScreen } from '../screens/main/DeleteAccountScreen';
 import { AirtimeScreen } from '../screens/main/AirtimeScreen';
 import { ElectricityScreen } from '../screens/main/ElectricityScreen';
 import { CableScreen } from '../screens/main/CableScreen';
 import { ExamPinsScreen } from '../screens/main/ExamPinsScreen';
 import { ComingSoonScreen } from '../screens/main/ComingSoonScreen';
 import { PurchaseResultScreen } from '../screens/main/PurchaseResultScreen';
+import { TransactionPinScreen } from '../screens/main/TransactionPinScreen';
+import { FloatingWhatsAppButton } from '../components/FloatingWhatsAppButton';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -136,7 +139,8 @@ function TabNavigator() {
 
 export function MainTabs() {
   return (
-    <Stack.Navigator
+    <View style={{ flex: 1 }}>
+      <Stack.Navigator
       screenOptions={{
         headerShown: true,
         headerStyle: {
@@ -171,6 +175,8 @@ export function MainTabs() {
       <Stack.Screen name={ROUTES.NOTIFICATIONS} component={NotificationsScreen} options={{ title: 'Notifications' }} />
       <Stack.Screen name={ROUTES.EDIT_PROFILE} component={EditProfileScreen} options={{ title: 'Edit profile' }} />
       <Stack.Screen name={ROUTES.CHANGE_PASSWORD} component={ChangePasswordScreen} options={{ title: 'Change password' }} />
+      <Stack.Screen name={ROUTES.DELETE_ACCOUNT} component={DeleteAccountScreen} options={{ title: 'Delete account' }} />
+      <Stack.Screen name={ROUTES.TRANSACTION_PIN} component={TransactionPinScreen} options={{ title: 'Transaction PIN' }} />
       <Stack.Screen name={ROUTES.AIRTIME} component={AirtimeScreen} options={{ title: 'Airtime' }} />
       <Stack.Screen name={ROUTES.ELECTRICITY} component={ElectricityScreen} options={{ title: 'Electricity' }} />
       <Stack.Screen name={ROUTES.CABLE} component={CableScreen} options={{ title: 'Cable TV' }} />
@@ -184,6 +190,8 @@ export function MainTabs() {
         options={{ headerShown: false, presentation: 'modal' }}
       />
     </Stack.Navigator>
+      <FloatingWhatsAppButton />
+    </View>
   );
 }
 
